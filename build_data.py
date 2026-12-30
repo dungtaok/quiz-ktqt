@@ -381,12 +381,28 @@ def generate_sample_slides():
             f.write(html)
 
 
+def _slugify_ascii(name):
+    import unicodedata
+    s = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode('ascii')
+    s = re.sub(r'[^a-zA-Z0-9]+', '_', s).strip('_').lower()
+    return s or 'slide'
+
+
 def scan_slides():
+    import shutil
     import subprocess
     items = []
+    web_slides_dir = os.path.join(WEB_DIR, 'slides')
+    if os.path.islink(web_slides_dir):
+        os.unlink(web_slides_dir)
+    os.makedirs(web_slides_dir, exist_ok=True)
     thumbs_dir = os.path.join(WEB_DIR, 'slide_thumbs')
     os.makedirs(thumbs_dir, exist_ok=True)
+
+    # Clean stale copied slides in web/slides so deploy folder stays tidy
     allowed = ('.pdf', '.html', '.htm', '.png', '.jpg', '.jpeg', '.webp')
+    valid_web_files = set()
+
     for fname in sorted(os.listdir(SLIDES_DIR)):
         if not fname.lower().endswith(allowed):
             continue
@@ -396,7 +412,17 @@ def scan_slides():
         size = os.path.getsize(full)
         size_label = f'{size/1024/1024:.1f} MB' if size >= 1024 * 1024 else f'{max(1, size//1024)} KB'
         ext = os.path.splitext(fname)[1].lstrip('.').lower()
-        nice_title = os.path.splitext(fname)[0].replace('_', ' ')
+        base_name = os.path.splitext(fname)[0]
+        nice_title = re.sub(r'^\d+[_\s-]+', '', base_name).replace('_', ' ').strip() or base_name
+
+        # Copy to web/slides/ using ASCII-safe filename for 100% Vercel/Netlify/GitHub Pages compatibility
+        safe_stem = _slugify_ascii(base_name)
+        safe_fname = f'{safe_stem}.{ext}'
+        dst = os.path.join(web_slides_dir, safe_fname)
+        valid_web_files.add(safe_fname)
+        if not os.path.exists(dst) or os.path.getmtime(full) > os.path.getmtime(dst) or os.path.getsize(full) != os.path.getsize(dst):
+            shutil.copy2(full, dst)
+
         preview_headings = []
         preview_bullets = []
         page_count = None
@@ -418,9 +444,7 @@ def scan_slides():
                 except Exception:
                     pass
         elif ext == 'pdf':
-            # Generate page-1 PNG thumbnail via pdftoppm if available
-            stem_safe = re.sub(r'[^a-zA-Z0-9_-]', '_', os.path.splitext(fname)[0])
-            thumb_base = os.path.join(thumbs_dir, stem_safe)
+            thumb_base = os.path.join(thumbs_dir, safe_stem)
             thumb_png = thumb_base + '.png'
             try:
                 info = subprocess.check_output(['pdfinfo', full], text=True, stderr=subprocess.DEVNULL)
@@ -438,13 +462,14 @@ def scan_slides():
                 except Exception:
                     pass
             if os.path.exists(thumb_png):
-                thumb_url = 'slide_thumbs/' + quote(stem_safe + '.png')
+                thumb_url = 'slide_thumbs/' + quote(safe_stem + '.png')
         elif ext in ('png', 'jpg', 'jpeg', 'webp'):
-            thumb_url = 'slides/' + quote(fname)
+            thumb_url = 'slides/' + quote(safe_fname)
             page_count = 1
 
         items.append({
             'file': fname,
+            'safeFile': safe_fname,
             'title': nice_title,
             'ext': ext,
             'sizeLabel': size_label,
@@ -452,8 +477,16 @@ def scan_slides():
             'previewHeadings': preview_headings,
             'previewBullets': preview_bullets,
             'thumbUrl': thumb_url,
-            'url': 'slides/' + quote(fname)
+            'url': 'slides/' + quote(safe_fname)
         })
+
+    for old_f in os.listdir(web_slides_dir):
+        if old_f not in valid_web_files:
+            try:
+                os.remove(os.path.join(web_slides_dir, old_f))
+            except OSError:
+                pass
+
     return items
 
 

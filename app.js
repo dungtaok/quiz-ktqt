@@ -489,13 +489,46 @@
   });
 
   // =========================================================================
-  // TAB 2: LECTURE SLIDES PREVIEW GALLERY & VIEWER
+  // TAB 2: LECTURE SLIDES PREVIEW GALLERY & VIEWER (Desktop + Mobile PDF.js)
   // =========================================================================
   const slides = DATA.slides || [];
   const slidesPreviewGrid = document.getElementById('slidesPreviewGrid');
   document.getElementById('slidesCountBadge').textContent = `${slides.length} slide`;
 
-  function openSlide(index, shouldScroll = false) {
+  let pdfState = { doc: null, page: 1, total: 1, rendering: false };
+
+  async function renderPdfPage(pageNum) {
+    if (!pdfState.doc || pdfState.rendering) return;
+    pdfState.rendering = true;
+    try {
+      const page = await pdfState.doc.getPage(pageNum);
+      const canvas = document.getElementById('pdfCanvas');
+      if (!canvas) return;
+      const wrap = document.getElementById('pdfCanvasWrap');
+      const availWidth = Math.max(280, (wrap ? wrap.clientWidth : 800) - 24);
+      const baseVp = page.getViewport({ scale: 1 });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = Math.min(availWidth / baseVp.width, 2.0);
+      const vp = page.getViewport({ scale: scale * dpr });
+      canvas.width = vp.width;
+      canvas.height = vp.height;
+      canvas.style.width = `${vp.width / dpr}px`;
+      canvas.style.height = `${vp.height / dpr}px`;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      pdfState.page = pageNum;
+      const pInfo = document.getElementById('pdfPageInfo');
+      if (pInfo) pInfo.textContent = `Trang ${pageNum} / ${pdfState.total}`;
+      const prevBtn = document.getElementById('pdfPrevBtn');
+      const nextBtn = document.getElementById('pdfNextBtn');
+      if (prevBtn) prevBtn.disabled = pageNum <= 1;
+      if (nextBtn) nextBtn.disabled = pageNum >= pdfState.total;
+    } finally {
+      pdfState.rendering = false;
+    }
+  }
+
+  async function openSlide(index, shouldScroll = false) {
     const s = slides[index];
     if (!s) return;
     slidesPreviewGrid.querySelectorAll('.slide-preview-card').forEach((card, idx) => {
@@ -503,7 +536,7 @@
     });
     document.getElementById('currentSlideTitle').textContent = s.title;
     const pagesTxt = s.pageCount ? ` • ${s.pageCount} trang` : '';
-    document.getElementById('currentSlideMeta').textContent = `${s.file} • ${s.ext.toUpperCase()}${pagesTxt} • ${s.sizeLabel}`;
+    document.getElementById('currentSlideMeta').textContent = `${s.ext.toUpperCase()}${pagesTxt} • ${s.sizeLabel}`;
 
     const fsBtn = document.getElementById('fullscreenSlideBtn');
     const newTabBtn = document.getElementById('openSlideNewTab');
@@ -515,8 +548,31 @@
     dlBtn.classList.remove('hidden');
 
     const wrap = document.getElementById('slideViewerContainer');
-    if (['png', 'jpg', 'jpeg', 'webp'].includes(s.ext.toLowerCase())) {
+    const ext = s.ext.toLowerCase();
+    if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
       wrap.innerHTML = `<div style="height:100%;overflow:auto;display:flex;justify-content:center;padding:12px"><img src="${s.url}" alt="${escapeHtml(s.title)}" style="max-width:100%;height:auto;object-fit:contain" /></div>`;
+    } else if (ext === 'pdf' && window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      wrap.innerHTML = `
+        <div class="pdf-viewer-shell">
+          <div class="pdf-toolbar">
+            <button class="btn btn-ghost btn-sm" id="pdfPrevBtn" disabled>← Trước</button>
+            <span class="pdf-page-info" id="pdfPageInfo">Đang tải PDF...</span>
+            <button class="btn btn-ghost btn-sm" id="pdfNextBtn" disabled>Sau →</button>
+          </div>
+          <div class="pdf-canvas-wrap" id="pdfCanvasWrap">
+            <canvas id="pdfCanvas"></canvas>
+          </div>
+        </div>`;
+      try {
+        const doc = await window.pdfjsLib.getDocument(s.url).promise;
+        pdfState = { doc, page: 1, total: doc.numPages, rendering: false };
+        document.getElementById('pdfPrevBtn').addEventListener('click', () => { if (pdfState.page > 1) renderPdfPage(pdfState.page - 1); });
+        document.getElementById('pdfNextBtn').addEventListener('click', () => { if (pdfState.page < pdfState.total) renderPdfPage(pdfState.page + 1); });
+        await renderPdfPage(1);
+      } catch (err) {
+        wrap.innerHTML = `<iframe src="${s.url}" title="${escapeHtml(s.title)}" allowfullscreen></iframe>`;
+      }
     } else {
       wrap.innerHTML = `<iframe src="${s.url}" title="${escapeHtml(s.title)}" allowfullscreen></iframe>`;
     }
@@ -524,6 +580,10 @@
       document.getElementById('slideViewerCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+
+  window.addEventListener('resize', () => {
+    if (pdfState.doc && document.getElementById('pdfCanvas')) renderPdfPage(pdfState.page);
+  });
 
   document.getElementById('fullscreenSlideBtn').addEventListener('click', () => {
     const wrap = document.getElementById('slideViewerContainer');

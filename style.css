@@ -520,3 +520,127 @@ table.md-table th { background: var(--primary-soft); }
   color: var(--muted);
   margin-top: 2px;
 }
+
+/* PDF.js Mobile + Desktop Viewer */
+.pdf-viewer-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface-2);
+}
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+  flex-shrink: 0;
+}
+.pdf-page-info {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--primary-hover);
+  min-width: 110px;
+  text-align: center;
+}
+.pdf-canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+#pdfCanvas {
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(157, 23, 77, 0.14);
+  background: #fff;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Tables horizontal scroll on mobile */
+.card { overflow-x: auto; }
+
+/* =========================================================================
+   RESPONSIVE DESIGN (TABLET & MOBILE)
+   ========================================================================= */
+@media (max-width: 768px) {
+  .topbar {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .brand-logo { width: 38px; height: 38px; }
+  .brand h1 { font-size: 16px; }
+  .subtitle { font-size: 11px; }
+
+  .nav-tabs {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .theme-btn { padding: 6px 11px; font-size: 12px; }
+
+  .container { margin: 14px auto; padding: 0 12px 90px; }
+  .card { padding: 14px; border-radius: 14px; margin-bottom: 14px; }
+  .card-header h2 { font-size: 17px; }
+
+  .kitty-hero { padding: 14px; gap: 12px; }
+  .kitty-hero-left { min-width: 0; gap: 12px; }
+  .kitty-sticker svg { width: 56px; height: 56px; }
+  .kitty-hero-title { font-size: 17px; }
+  .kitty-hero-actions { width: 100%; }
+  .kitty-hero-actions .btn { flex: 1; padding: 9px 12px; font-size: 13px; }
+
+  .form-grid { grid-template-columns: 1fr; gap: 10px; }
+  .setup-footer { flex-direction: column; align-items: stretch; }
+  .setup-footer .btn { width: 100%; }
+
+  .quiz-topbar {
+    position: sticky;
+    top: 0;
+    padding: 10px 12px;
+  }
+  .sticky-nav { position: static; }
+  .nav-grid { grid-template-columns: repeat(8, 1fr); max-height: 180px; }
+
+  .option-item {
+    padding: 12px;
+    font-size: 14.5px;
+    min-height: 46px;
+  }
+  .q-stem { font-size: 15px; }
+  .score-big { font-size: 32px; }
+
+  .slides-preview-grid { grid-template-columns: 1fr; gap: 12px; }
+  .slide-frame-wrap { height: 68vh; min-height: 420px; }
+  .slides-viewer-bar { flex-direction: column; align-items: flex-start; }
+  .slides-viewer-bar .quiz-actions { width: 100%; }
+  .slides-viewer-bar .quiz-actions .btn { flex: 1; text-align: center; }
+
+  .cauhoi-grid { grid-template-columns: 1fr; }
+  .floating-kitty { right: 12px; bottom: 12px; }
+  .floating-kitty svg { width: 50px; height: 50px; }
+  .kitty-bubble { max-width: 200px; font-size: 12px; }
+}
+
+@media (max-width: 480px) {
+  .nav-grid { grid-template-columns: repeat(6, 1fr); }
+  .breakdown-grid, .mock-summary-grid { grid-template-columns: 1fr 1fr; }
+  .slide-frame-wrap { height: 62vh; min-height: 360px; }
+  .self-grade-row input[type="range"] { width: 100%; }
+}
